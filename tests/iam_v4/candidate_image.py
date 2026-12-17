@@ -4,8 +4,8 @@ import re
 import subprocess
 
 SOURCE = '528a0213f01caf70b9f41009cbf7b2f67bdd67ec'
-BINARY_SHA256 = '5eb841954c0f06e7746b7f5bc5fe7ca83fecaa79bce05708991e99f4804e48c1'
-PATCH = 'password-revocation-own-policy-device-v11-cors-v1'
+BINARY_SHA256 = '828c85084f1899bfecca62d5925ec5ad80f01dce4a4c30c3773813a345cba443'
+PATCH = 'password-revocation-own-policy-device-v11-cors-v1-dcr-tags-v1'
 
 
 def verify_metadata(identity, labels, binary_sha256):

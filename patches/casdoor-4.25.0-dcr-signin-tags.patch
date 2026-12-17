@@ -1,0 +1,104 @@
+diff --git a/object/application_util.go b/object/application_util.go
+index a1c7ba2..fb1a62f 100644
+--- a/object/application_util.go
++++ b/object/application_util.go
+@@ -436,7 +436,7 @@ func GetAllowedApplications(applications []*Application, userId string, lang str
+ 		}
+ 
+ 		// same tag rule as the login check in controllers/auth.go
+-		if len(application.Tags) > 0 && !util.HasTagInSlice(application.Tags, user.Tag) {
++		if !util.IsUserAllowedByApplicationTags(application.Tags, user.Tag) {
+ 			continue
+ 		}
+ 
+diff --git a/object/check.go b/object/check.go
+index eef87f4..0e19f28 100644
+--- a/object/check.go
++++ b/object/check.go
+@@ -700,7 +700,7 @@ func CheckApplicationSignin(application *Application, user *User, clientIp strin
+ 		return errors.New(i18n.Translate(lang, "auth:Unauthorized operation"))
+ 	}
+ 
+-	if !user.IsGlobalAdmin() && !user.IsAdmin && len(application.Tags) > 0 && !util.HasTagInSlice(application.Tags, user.Tag) {
++	if !user.IsGlobalAdmin() && !user.IsAdmin && !util.IsUserAllowedByApplicationTags(application.Tags, user.Tag) {
+ 		return fmt.Errorf(i18n.Translate(lang, "auth:User's tag: %s is not listed in the application's tags"), user.Tag)
+ 	}
+ 
+diff --git a/util/application_signin_tags.go b/util/application_signin_tags.go
+new file mode 100644
+index 0000000..2f94139
+--- /dev/null
++++ b/util/application_signin_tags.go
+@@ -0,0 +1,30 @@
++package util
++
++import "strings"
++
++// FilterSigninApplicationTags removes Casdoor's internal dynamic-client markers
++// ("dcr", "cimd") from application.Tags before enforcing the user-tag signin
++// allowlist. Dynamic-client classification (IsDynamicClient / GetAppUser)
++// continues to inspect raw application.Tags unchanged so DCR clients preserve
++// their least-privilege restriction.
++func FilterSigninApplicationTags(tags []string) []string {
++	filtered := make([]string, 0, len(tags))
++	for _, raw := range tags {
++		trimmed := strings.TrimSpace(raw)
++		if trimmed == "" || trimmed == "dcr" || trimmed == "cimd" {
++			continue
++		}
++		filtered = append(filtered, raw)
++	}
++	return filtered
++}
++
++// IsUserAllowedByApplicationTags checks whether userTag satisfies the
++// application's business signin tags, ignoring internal dynamic-client markers.
++func IsUserAllowedByApplicationTags(appTags []string, userTag string) bool {
++	signinTags := FilterSigninApplicationTags(appTags)
++	if len(signinTags) == 0 {
++		return true
++	}
++	return HasTagInSlice(signinTags, userTag)
++}
+diff --git a/util/application_signin_tags_test.go b/util/application_signin_tags_test.go
+new file mode 100644
+index 0000000..95cf676
+--- /dev/null
++++ b/util/application_signin_tags_test.go
+@@ -0,0 +1,36 @@
++package util
++
++import "testing"
++
++func TestIsUserAllowedByApplicationTags(t *testing.T) {
++	cases := []struct {
++		name    string
++		appTags []string
++		userTag string
++		want    bool
++	}{
++		{name: "no app tags allows empty user tag", appTags: nil, userTag: "", want: true},
++		{name: "no app tags allows staff user tag", appTags: []string{}, userTag: "staff", want: true},
++		{name: "dcr-only app allows empty user tag", appTags: []string{"dcr"}, userTag: "", want: true},
++		{name: "dcr-only app allows staff user tag", appTags: []string{"dcr"}, userTag: "staff", want: true},
++		{name: "dcr-only app allows dcr user tag", appTags: []string{"dcr"}, userTag: "dcr", want: true},
++		{name: "cimd-only app allows empty user tag", appTags: []string{"cimd"}, userTag: "", want: true},
++		{name: "dcr+cimd-only app allows staff user tag", appTags: []string{"dcr", "cimd"}, userTag: "staff", want: true},
++		{name: "dcr+business tag allows matching user", appTags: []string{"dcr", "vip"}, userTag: "vip", want: true},
++		{name: "dcr+business tag allows comma-separated user tag", appTags: []string{"dcr", "vip"}, userTag: "staff, vip", want: true},
++		{name: "dcr+business tag rejects empty user tag", appTags: []string{"dcr", "vip"}, userTag: "", want: false},
++		{name: "dcr+business tag rejects non-matching user tag", appTags: []string{"dcr", "vip"}, userTag: "staff", want: false},
++		{name: "dcr+business tag rejects dcr-only user tag", appTags: []string{"dcr", "vip"}, userTag: "dcr", want: false},
++		{name: "non-dcr business tag allows matching user", appTags: []string{"staff"}, userTag: "staff", want: true},
++		{name: "non-dcr business tag rejects empty user tag", appTags: []string{"staff"}, userTag: "", want: false},
++		{name: "non-dcr business tag rejects other user tag", appTags: []string{"staff"}, userTag: "contractor", want: false},
++	}
++
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			if got := IsUserAllowedByApplicationTags(tc.appTags, tc.userTag); got != tc.want {
++				t.Fatalf("IsUserAllowedByApplicationTags(%v, %q) = %v, want %v", tc.appTags, tc.userTag, got, tc.want)
++			}
++		})
++	}
++}

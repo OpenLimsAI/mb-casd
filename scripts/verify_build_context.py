@@ -9,6 +9,7 @@ ALLOWED = (
     'patches/casdoor-3.152.0-password-revocation.patch',
     'patches/casdoor-4.25.0-password-revocation-scoped-policy.patch',
     'patches/casdoor-4.25.0-credentialed-origins.patch',
+    'patches/casdoor-4.25.0-dcr-signin-tags.patch',
     'tests/v4-revocation/upstream.tar.gz', 'tests/iam_v4/requirements.lock',
 )
 DENIED = ('.env', 'conf/app.conf', 'patches/private.secret', 'build/unreviewed.txt',

@@ -13,6 +13,7 @@ python tests/iam_v4/run_compatibility.py --mode policy --run-tag local2
 python tests/iam_v4/run_compatibility.py --mode default-off --run-tag local3
 python tests/iam_v4/run_cors.py --run-tag cors1
 python tests/iam_v4/run_cors.py --run-tag cors0 --default-off
+python tests/iam_v4/run_dcr_tags.py --run-tag dcr1
 ```
 
 run-tag 必须新唯一、1–8个小写字母／数字／短横线；已有输出不覆盖。驱动只解析已有的 local/ci 标签或 canonical ID，核验固定官方源码标签、v11 + CORS 补丁标签及 `/server` SHA256，再绑定实际 image ID；不自动拉取、不仅凭标签信任内容。这样允许冷构建元数据不同但二进制完全一致的镜像，未知二进制仍拒绝。只创建新空 PG18 tmpfs、内部网络和临时工具／IdP 容器，没有宿主端口。两合成用户、五个 DCR 客户端、精确三个本人退出客户端和两个策略客户端固定；refresh grant 只用于合成 PM 的安全矩阵，令牌最长一小时。创建这些临时访问前须取得环境需要的许可，不涉及既有身份实例。
